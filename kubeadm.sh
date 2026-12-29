@@ -43,6 +43,12 @@ version = 3
 [plugins.'io.containerd.cri.v1.images']
   use_local_image_pull = true
 EOF
+
+# Open-files limit for containers: containerd 2.x passes its own soft limit
+# (systemd default 1024) to containers; MongoDB needs ~64000.
+sudo mkdir -p /etc/systemd/system/containerd.service.d
+printf '[Service]\nLimitNOFILE=65536:524288\n' | sudo tee /etc/systemd/system/containerd.service.d/nofile.conf >/dev/null
+sudo systemctl daemon-reload;
 sudo systemctl restart containerd;
 containerd --version;
 
@@ -54,7 +60,8 @@ curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | sudo gpg --
 echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.36/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list;
 sudo apt-get update -qq;
 sudo apt-get install -y -qq kubelet kubeadm kubectl cri-tools;
-sudo systemctl enable --now kubelet;
+sudo systemctl enable kubelet;
+sudo systemctl restart kubelet;
 kubeadm version;
 
 # Install bash-completion:
